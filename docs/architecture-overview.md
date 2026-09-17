@@ -86,25 +86,25 @@ The happy path captures payment only after Payment has collected successful rese
 
 ```mermaid
 sequenceDiagram
-    actor Customer
+    participant Customer
     participant Ordering
     participant OrderingOutbox as Ordering Outbox
     participant Payment
     participant PaymentOutbox as Payment Outbox
     participant Inventory
 
-    Customer->>Ordering: POST /orders + Idempotency-Key
-    Ordering->>OrderingOutbox: OrderPlacedV1 (same transaction)
-    Ordering-->>Customer: 202 Accepted + orderId
+    Customer->>Ordering: POST order with idempotency key
+    Ordering->>OrderingOutbox: OrderPlacedV1 in same transaction
+    Ordering-->>Customer: 202 Accepted with orderId
     OrderingOutbox->>Payment: OrderPlacedV1
     Payment->>Payment: Authorize card-ok
-    Payment->>PaymentOutbox: PaymentAuthorizedV1 + expected reservations
+    Payment->>PaymentOutbox: PaymentAuthorizedV1 and expected reservations
     PaymentOutbox->>Ordering: PaymentAuthorizedV1
     Ordering->>Ordering: PendingPayment -> PaymentAuthorized
     PaymentOutbox->>Inventory: PaymentAuthorizedV1
     Inventory->>Payment: StockReservedV1 for each SKU
     Payment->>Payment: All expected quantities received
-    Payment->>PaymentOutbox: AllStockReservedV1 + PaymentCapturedV1
+    Payment->>PaymentOutbox: AllStockReservedV1 and PaymentCapturedV1
     PaymentOutbox->>Ordering: AllStockReservedV1
     Ordering->>Ordering: PaymentAuthorized -> StockReserved
     PaymentOutbox->>Ordering: PaymentCapturedV1
@@ -117,7 +117,7 @@ A declined authorization never asks Inventory to reserve stock. The lab currentl
 
 ```mermaid
 sequenceDiagram
-    actor Customer
+    participant Customer
     participant Ordering
     participant Payment
     participant Inventory
@@ -126,8 +126,8 @@ sequenceDiagram
     Ordering->>Payment: OrderPlacedV1
     Payment->>Payment: Authorize card-declined
     Payment->>Payment: Payment status = Declined
-    Payment-->>Ordering: PaymentDeclinedV1 (diagnostic event)
-    Note over Ordering,Inventory: No PaymentAuthorizedV1; Inventory receives no reservation request
+    Payment-->>Ordering: PaymentDeclinedV1 diagnostic event
+    Note over Ordering,Inventory: No PaymentAuthorizedV1 is sent and Inventory receives no reservation request
     Ordering->>Ordering: Order remains PendingPayment
 ```
 
@@ -142,14 +142,14 @@ sequenceDiagram
     participant Ordering
 
     Payment->>Inventory: PaymentAuthorizedV1
-    Inventory-->>Payment: StockReservedV1 (optional earlier SKU)
+    Inventory-->>Payment: StockReservedV1 for an earlier SKU
     Inventory-->>Payment: StockReservationRejectedV1
     Inventory-->>Ordering: StockReservationRejectedV1
     Payment->>Payment: Record workflow failure and void once
     Payment-->>Inventory: PaymentVoidedV1
     Inventory->>Inventory: Release active reservations
-    Inventory-->>Inventory: StockReleasedV1 per release
-    Ordering->>Ordering: Active state -> Failed
+    Inventory-->>Inventory: StockReleasedV1 for each release
+    Ordering->>Ordering: Active state becomes Failed
 ```
 
 ### 4. Authorization Timeout: `card-timeout`
@@ -166,10 +166,10 @@ sequenceDiagram
 
     Ordering->>Payment: OrderPlacedV1
     Payment->>Provider: Authorize card-timeout
-    Provider-->>Payment: OutcomeUnknown + providerAttemptId
-    Payment->>Payment: Persist OutcomeUnknown and providerAttemptId
+    Provider-->>Payment: OutcomeUnknown with provider attempt ID
+    Payment->>Payment: Persist OutcomeUnknown and provider attempt ID
     Worker->>Payment: Find OutcomeUnknown payment
-    Worker->>Provider: Verify same providerAttemptId
+    Worker->>Provider: Verify the same provider attempt
     Provider-->>Worker: Authorized
     Worker->>Payment: RecordVerifiedAuthorized
     Payment-->>Inventory: PaymentAuthorizedV1
@@ -182,17 +182,17 @@ Cancellation is asynchronous. Ordering reports `CancellationPending` after its l
 
 ```mermaid
 sequenceDiagram
-    actor Customer
+    participant Customer
     participant Ordering
     participant Payment
     participant Provider as Payment Provider
     participant Inventory
 
-    Customer->>Ordering: POST /orders/{id}/cancel
+    Customer->>Ordering: POST order cancellation
     Ordering->>Ordering: RequestCancellation
     Ordering-->>Payment: OrderCancellationRequestedV1
     Ordering-->>Customer: 202 Accepted
-    Payment->>Provider: Void(providerAttemptId, cancellationEventId)
+    Payment->>Provider: Void with provider attempt and cancellation ID
     Provider-->>Payment: Success
     Payment->>Payment: Authorized -> Voided
     Payment-->>Inventory: PaymentCancellationSettledV1
@@ -207,16 +207,16 @@ For this lab, a `Confirmed` order remains cancellable. Payment refunds the full 
 
 ```mermaid
 sequenceDiagram
-    actor Customer
+    participant Customer
     participant Ordering
     participant Payment
     participant Provider as Payment Provider
     participant Inventory
 
-    Customer->>Ordering: POST /orders/{id}/cancel
+    Customer->>Ordering: POST order cancellation
     Ordering->>Ordering: Confirmed -> CancellationPending
     Ordering-->>Payment: OrderCancellationRequestedV1
-    Payment->>Provider: Refund(providerAttemptId, cancellationEventId, full amount)
+    Payment->>Provider: Refund full amount with cancellation ID
     Provider-->>Payment: Success
     Payment->>Payment: Captured -> Refunded
     Payment-->>Inventory: PaymentCancellationSettledV1
@@ -237,13 +237,13 @@ sequenceDiagram
     participant Provider as Payment Provider
     participant Inventory
 
-    Ordering-->>Payment: OrderCancellationRequestedV1
+    Ordering->>Payment: OrderCancellationRequestedV1
     Payment->>Payment: Persist CancellationOperationId
-    Note over Payment: Inbox acknowledgement commits; no retry-budget race
-    Worker->>Provider: Verify original providerAttemptId
+    Note over Payment: Inbox acknowledgement commits and avoids retry budget exhaustion
+    Worker->>Provider: Verify the original provider attempt
     Provider-->>Worker: Authorized
-    Worker->>Provider: Void(providerAttemptId, CancellationOperationId)
-    Worker->>Payment: OutcomeUnknown -> Authorized -> Voided
+    Worker->>Provider: Void with provider attempt and cancellation ID
+    Worker->>Payment: OutcomeUnknown becomes Authorized then Voided
     Payment-->>Inventory: PaymentCancellationSettledV1
     Inventory-->>Ordering: OrderReservationsReleasedV1
     Ordering->>Ordering: CancellationPending -> Cancelled
@@ -260,14 +260,14 @@ sequenceDiagram
     participant Inbox
     participant Aggregate
 
-    Broker->>Consumer: Event E
-    Consumer->>Inbox: Lookup (E, consumer)
+    Broker->>Consumer: Deliver event E
+    Consumer->>Inbox: Lookup event and consumer key
     alt already processed
         Inbox-->>Consumer: Found
         Consumer-->>Broker: Acknowledge without business effect
     else first delivery
         Consumer->>Aggregate: Apply idempotent transition
-        Consumer->>Inbox: Insert (E, consumer) in same transaction
+        Consumer->>Inbox: Insert event and consumer key in same transaction
         Consumer-->>Broker: Acknowledge
     end
     Note over Aggregate: Early OrderReservationsReleasedV1 sets a durable marker.
