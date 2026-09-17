@@ -2,6 +2,8 @@
 
 A .NET 10 modular-monolith lab for DDD, Clean Architecture, PostgreSQL, and reliable integration events.
 
+Read [the architecture overview](docs/architecture-overview.md) for bounded-context ownership, user-case workflow diagrams, reliability rules, verified behavior, and intentionally remaining scope.
+
 ## Bounded Contexts
 
 - Catalog owns sellable product snapshots.
@@ -40,6 +42,7 @@ Each context owns a separate initial EF Core migration. On a new `order_lab` dat
 The current host exposes:
 
 - `POST /orders` with `Idempotency-Key`
+- `POST /orders/{orderId}/cancel`
 - `GET /health/live`
 - `GET /health/ready`
 - `GET /diagnostics/outbox/pending`
@@ -53,6 +56,15 @@ The current host exposes:
 For multi-line orders, Payment persists expected SKU quantities and waits until Inventory has reserved every expected line before it captures. A stock rejection produces `PaymentVoidedV1`; Inventory releases active reservations and Ordering marks the order as failed.
 
 For `card-timeout`, Payment records `OutcomeUnknown` with the provider attempt ID. The periodic worker verifies that same attempt instead of authorizing again, then publishes the normal `PaymentAuthorizedV1` event so the inventory workflow can resume.
+
+## Cancellation Flow
+
+`POST /orders/{orderId}/cancel` accepts a cancellable order and returns `202 Accepted`. Ordering moves to `CancellationPending` and stages `OrderCancellationRequestedV1`; it becomes `Cancelled` only after Payment has settled the funds and Inventory has released reservations.
+
+- An authorized payment is voided; a captured payment is fully refunded.
+- For `card-timeout`, Payment persists the cancellation operation while the authorization outcome is unknown. The verification worker checks the same provider attempt, voids it after authorization resolves, and emits `PaymentCancellationSettledV1` without publishing a normal authorization event.
+- Payment then emits `PaymentCancellationSettledV1`; Inventory releases active reservations and emits `OrderReservationsReleasedV1`; Ordering completes cancellation.
+- Consumers acknowledge repeated or out-of-order messages through their Inbox. An early reservation-release event is recorded durably and completes cancellation only after the cancellation request arrives. Late authorization, reservation, and capture events cannot advance a cancelling or cancelled order.
 
 ## Reliability Model
 

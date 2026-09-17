@@ -121,6 +121,9 @@ public sealed class PlaceOrderHandlerTests
             AddedOrder = order;
             return Task.CompletedTask;
         }
+
+        public Task<Order?> Get(Guid orderId, CancellationToken cancellationToken) =>
+            Task.FromResult<Order?>(null);
     }
 
     private sealed class FakeIdempotencyStore(Guid? existingOrderId = null) : IIdempotencyStore

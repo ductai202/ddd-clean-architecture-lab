@@ -34,6 +34,8 @@ public sealed class Order
 
     public int Version { get; private set; }
 
+    public bool ReservationsReleased { get; private set; }
+
     public static Order Place(Guid customerId, IReadOnlyCollection<OrderItemDraft> itemDrafts)
     {
         if (itemDrafts.Count == 0)
@@ -86,7 +88,7 @@ public sealed class Order
         }
 
         _paymentCaptured = true;
-    AdvanceTo(OrderStatus.PaymentCapturePending);
+        AdvanceTo(OrderStatus.PaymentCapturePending);
     }
 
     public void RecordStockReservationRejected()
@@ -103,17 +105,45 @@ public sealed class Order
             throw new InvalidOperationException("Order confirmation requires stock and payment.");
         }
 
-    AdvanceTo(OrderStatus.Confirmed);
+        AdvanceTo(OrderStatus.Confirmed);
     }
 
     public void RequestCancellation()
     {
+        if (Status is OrderStatus.CancellationPending or OrderStatus.Cancelled)
+        {
+            return;
+        }
+
         EnsureActive();
         AdvanceTo(OrderStatus.CancellationPending);
+        if (ReservationsReleased)
+        {
+            CompleteCancellation();
+        }
+    }
+
+    public void RecordReservationsReleased()
+    {
+        if (Status == OrderStatus.Cancelled)
+        {
+            return;
+        }
+
+        ReservationsReleased = true;
+        if (Status == OrderStatus.CancellationPending)
+        {
+            CompleteCancellation();
+        }
     }
 
     public void CompleteCancellation()
     {
+        if (Status == OrderStatus.Cancelled)
+        {
+            return;
+        }
+
         if (Status != OrderStatus.CancellationPending)
         {
             throw new InvalidOperationException("Cancellation was not requested.");

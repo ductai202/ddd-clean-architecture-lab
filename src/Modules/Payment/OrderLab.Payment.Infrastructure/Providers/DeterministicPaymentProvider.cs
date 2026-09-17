@@ -1,3 +1,4 @@
+using OrderLab.BuildingBlocks.Domain;
 using OrderLab.Payment.Application.Providers;
 
 namespace OrderLab.Payment.Infrastructure.Providers;
@@ -33,5 +34,20 @@ public sealed class DeterministicPaymentProvider : IPaymentProvider
         return Task.FromResult(new PaymentAuthorizationOutcome(
             providerAttemptId,
             PaymentAuthorizationStatus.Authorized));
+    }
+
+    public Task Void(string providerAttemptId, Guid operationId, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(providerAttemptId);
+        ArgumentOutOfRangeException.ThrowIfEqual(operationId, Guid.Empty);
+        return Task.CompletedTask;
+    }
+
+    public Task Refund(string providerAttemptId, Guid operationId, Money amount, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(providerAttemptId);
+        ArgumentOutOfRangeException.ThrowIfEqual(operationId, Guid.Empty);
+        ArgumentNullException.ThrowIfNull(amount);
+        return Task.CompletedTask;
     }
 }

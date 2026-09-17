@@ -11,6 +11,10 @@ public interface IPaymentProvider
     Task<PaymentAuthorizationOutcome> Verify(
         string providerAttemptId,
         CancellationToken cancellationToken);
+
+    Task Void(string providerAttemptId, Guid operationId, CancellationToken cancellationToken);
+
+    Task Refund(string providerAttemptId, Guid operationId, Money amount, CancellationToken cancellationToken);
 }
 
 public sealed record PaymentAuthorizationRequest(Guid PaymentAttemptId, Money Amount, string PaymentToken);

@@ -15,6 +15,8 @@ internal sealed class PaymentConfiguration : IEntityTypeConfiguration<PaymentAtt
         builder.Property(payment => payment.ProviderAttemptId).HasMaxLength(128);
         builder.Property(payment => payment.CaptureOperationId);
         builder.Property(payment => payment.VoidOperationId);
+        builder.Property(payment => payment.RefundOperationId);
+        builder.Property(payment => payment.CancellationOperationId);
         builder.OwnsOne(payment => payment.Amount, money =>
         {
             money.Property(value => value.Amount).HasColumnName("amount").HasPrecision(18, 2);

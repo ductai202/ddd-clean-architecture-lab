@@ -92,6 +92,9 @@ namespace OrderLab.Payment.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("CancellationOperationId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid?>("CaptureOperationId")
                         .HasColumnType("uuid");
 
@@ -101,6 +104,9 @@ namespace OrderLab.Payment.Infrastructure.Persistence.Migrations
                     b.Property<string>("ProviderAttemptId")
                         .HasMaxLength(128)
                         .HasColumnType("character varying(128)");
+
+                    b.Property<Guid?>("RefundOperationId")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("Status")
                         .IsRequired()

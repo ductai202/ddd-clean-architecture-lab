@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using OrderLab.BuildingBlocks.Messaging;
 using OrderLab.BuildingBlocks.Outbox;
+using OrderLab.Ordering.Domain.Orders;
 using OrderLab.Ordering.Infrastructure.Persistence;
 using OrderLab.Payment.Contracts.Events;
 
@@ -24,7 +25,11 @@ public sealed class PaymentAuthorizedConsumer(OrderingDbContext database)
         var order = await database.Orders.SingleAsync(
             candidate => candidate.Id == integrationEvent.OrderId,
             cancellationToken);
-        order.RecordPaymentAuthorized();
+        if (order.Status is not OrderStatus.CancellationPending and not OrderStatus.Cancelled)
+        {
+            order.RecordPaymentAuthorized();
+        }
+
         database.InboxMessages.Add(new InboxMessage(integrationEvent.EventId, ConsumerName, DateTimeOffset.UtcNow));
         await database.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);

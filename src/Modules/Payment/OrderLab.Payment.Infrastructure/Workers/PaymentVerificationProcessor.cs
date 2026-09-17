@@ -39,15 +39,26 @@ public sealed class PaymentVerificationProcessor(PaymentDbContext database, IPay
             }
 
             payment.RecordVerifiedAuthorized(outcome.ProviderAttemptId);
-            database.OutboxMessages.Add(OutboxMessage.Create(new PaymentAuthorizedV1(
-                Guid.NewGuid(),
-                DateTimeOffset.UtcNow,
-                payment.Id,
-                payment.OrderId,
-                payment.ProviderAttemptId!,
-                workflow.ExpectedReservations
-                    .Select(item => new AuthorizedOrderItemV1(item.Sku, item.Quantity))
-                    .ToArray())));
+            if (payment.CancellationOperationId is { } cancellationOperationId)
+            {
+                await paymentProvider.Void(payment.ProviderAttemptId!, cancellationOperationId, cancellationToken);
+                payment.Void(cancellationOperationId);
+                database.OutboxMessages.Add(OutboxMessage.Create(new PaymentCancellationSettledV1(
+                    Guid.NewGuid(), DateTimeOffset.UtcNow, payment.Id, payment.OrderId)));
+            }
+            else
+            {
+                database.OutboxMessages.Add(OutboxMessage.Create(new PaymentAuthorizedV1(
+                    Guid.NewGuid(),
+                    DateTimeOffset.UtcNow,
+                    payment.Id,
+                    payment.OrderId,
+                    payment.ProviderAttemptId!,
+                    workflow.ExpectedReservations
+                        .Select(item => new AuthorizedOrderItemV1(item.Sku, item.Quantity))
+                        .ToArray())));
+            }
+
             await database.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }

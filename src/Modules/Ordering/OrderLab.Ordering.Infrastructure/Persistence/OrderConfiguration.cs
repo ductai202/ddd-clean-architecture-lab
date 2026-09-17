@@ -13,6 +13,7 @@ internal sealed class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.Property(order => order.CustomerId).IsRequired();
         builder.Property(order => order.Status).HasConversion<string>().HasMaxLength(64).IsRequired();
         builder.Property(order => order.Version).IsConcurrencyToken().ValueGeneratedNever();
+        builder.Property(order => order.ReservationsReleased).IsRequired();
         builder.OwnsOne(order => order.Total, money =>
         {
             money.Property(value => value.Amount).HasColumnName("total_amount").HasPrecision(18, 2);

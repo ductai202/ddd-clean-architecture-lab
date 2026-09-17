@@ -43,3 +43,9 @@ public sealed record PaymentVoidedV1(
     DateTimeOffset OccurredAt,
     Guid PaymentId,
     Guid OrderId) : IntegrationEvent(EventId, OccurredAt);
+
+public sealed record PaymentCancellationSettledV1(
+    Guid EventId,
+    DateTimeOffset OccurredAt,
+    Guid PaymentId,
+    Guid OrderId) : IntegrationEvent(EventId, OccurredAt);

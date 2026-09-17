@@ -138,6 +138,10 @@ public sealed class DeterministicPaymentProviderTests
                 providerAttemptId,
                 PaymentAuthorizationStatus.Authorized));
         }
+
+        public Task Void(string providerAttemptId, Guid operationId, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task Refund(string providerAttemptId, Guid operationId, Money amount, CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
     private sealed class RecordingPaymentRepository : IPaymentRepository

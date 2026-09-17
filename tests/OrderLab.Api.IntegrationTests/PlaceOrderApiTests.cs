@@ -96,6 +96,43 @@ public sealed class PlaceOrderApiTests : IClassFixture<WebApplicationFactory<Pro
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
+    [Fact]
+    public async Task Cancel_returns_accepted_while_the_order_is_cancellation_pending()
+    {
+        var order = Order.Place(Guid.NewGuid(), [
+            new OrderItemDraft("SKU-1", "Keyboard", new OrderLab.BuildingBlocks.Domain.Money(50m, "USD"), 1),
+        ]);
+        var repository = new FakeOrderRepository(order);
+        using var client = _factory
+            .WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+            {
+                services.RemoveAll<IOrderRepository>();
+                services.AddSingleton<IOrderRepository>(repository);
+            }))
+            .CreateClient();
+
+        var response = await client.PostAsync($"/orders/{order.Id}/cancel", null);
+
+        Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+        Assert.Equal(OrderStatus.CancellationPending, order.Status);
+    }
+
+    [Fact]
+    public async Task Cancel_returns_not_found_when_the_order_does_not_exist()
+    {
+        using var client = _factory
+            .WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+            {
+                services.RemoveAll<IOrderRepository>();
+                services.AddSingleton<IOrderRepository, FakeOrderRepository>();
+            }))
+            .CreateClient();
+
+        var response = await client.PostAsync($"/orders/{Guid.NewGuid()}/cancel", null);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
     private HttpClient CreateClient(IProductSnapshotReader snapshotReader) => _factory
         .WithWebHostBuilder(builder => builder.ConfigureServices(services =>
         {
@@ -137,9 +174,14 @@ public sealed class PlaceOrderApiTests : IClassFixture<WebApplicationFactory<Pro
             CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<ProductSnapshot>>([]);
     }
 
-    private sealed class FakeOrderRepository : IOrderRepository
+    private sealed class FakeOrderRepository(Order? existingOrder = null) : IOrderRepository
     {
+        private Order? _existingOrder = existingOrder;
+
         public Task Add(Order order, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task<Order?> Get(Guid orderId, CancellationToken cancellationToken) =>
+            Task.FromResult(orderId == _existingOrder?.Id ? _existingOrder : null);
     }
 
     private sealed class FakeIdempotencyStore : IIdempotencyStore

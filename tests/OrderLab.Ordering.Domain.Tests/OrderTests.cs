@@ -66,6 +66,19 @@ public sealed class OrderTests
         Assert.Throws<InvalidOperationException>(order.RecordPaymentAuthorized);
     }
 
+    [Fact]
+    public void Repeated_cancellation_request_and_completion_are_idempotent()
+    {
+        var order = CreateOrder();
+
+        order.RequestCancellation();
+        order.RequestCancellation();
+        order.CompleteCancellation();
+        order.CompleteCancellation();
+
+        Assert.Equal(OrderStatus.Cancelled, order.Status);
+    }
+
     private static Order CreateOrder() => Order.Place(Guid.NewGuid(), [
         new OrderItemDraft("SKU-1", "Keyboard", new Money(50m, "USD"), 1),
     ]);

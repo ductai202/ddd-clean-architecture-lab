@@ -51,6 +51,18 @@ public sealed class PaymentTests
     }
 
     [Fact]
+    public void Refund_ignores_a_duplicate_operation_id()
+    {
+        var payment = CreateCapturedPayment();
+        var refundOperationId = Guid.NewGuid();
+
+        payment.Refund(refundOperationId, new Money(20m, "USD"));
+        payment.Refund(refundOperationId, new Money(20m, "USD"));
+
+        Assert.Equal(new Money(20m, "USD"), payment.RefundedAmount);
+    }
+
+    [Fact]
     public void Capture_ignores_a_duplicate_operation_id()
     {
         var payment = PaymentAttempt.Create(Guid.NewGuid(), new Money(50m, "USD"));

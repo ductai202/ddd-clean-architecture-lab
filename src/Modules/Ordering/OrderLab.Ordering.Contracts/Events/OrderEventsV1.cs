@@ -12,3 +12,8 @@ public sealed record OrderPlacedV1(
     IReadOnlyCollection<OrderItemV1> Items) : IntegrationEvent(EventId, OccurredAt);
 
 public sealed record OrderItemV1(string Sku, int Quantity);
+
+public sealed record OrderCancellationRequestedV1(
+    Guid EventId,
+    DateTimeOffset OccurredAt,
+    Guid OrderId) : IntegrationEvent(EventId, OccurredAt);

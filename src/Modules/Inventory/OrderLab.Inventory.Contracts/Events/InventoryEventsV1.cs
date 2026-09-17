@@ -24,3 +24,8 @@ public sealed record StockReleasedV1(
     Guid OrderId,
     string Sku,
     int Quantity) : IntegrationEvent(EventId, OccurredAt);
+
+public sealed record OrderReservationsReleasedV1(
+    Guid EventId,
+    DateTimeOffset OccurredAt,
+    Guid OrderId) : IntegrationEvent(EventId, OccurredAt);

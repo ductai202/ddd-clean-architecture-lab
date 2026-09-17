@@ -35,6 +35,10 @@ public sealed class Payment
 
     public Guid? VoidOperationId { get; private set; }
 
+    public Guid? RefundOperationId { get; private set; }
+
+    public Guid? CancellationOperationId { get; private set; }
+
     public static Payment Create(Guid orderId, Money amount)
     {
         ArgumentOutOfRangeException.ThrowIfEqual(orderId, Guid.Empty);
@@ -93,6 +97,18 @@ public sealed class Payment
         Status = PaymentStatus.Authorized;
     }
 
+    public void RequestCancellation(Guid operationId)
+    {
+        ArgumentOutOfRangeException.ThrowIfEqual(operationId, Guid.Empty);
+
+        if (CancellationOperationId is not null && CancellationOperationId != operationId)
+        {
+            throw new InvalidOperationException("A different cancellation operation is already pending.");
+        }
+
+        CancellationOperationId = operationId;
+    }
+
     public void Capture(Guid operationId)
     {
         ArgumentOutOfRangeException.ThrowIfEqual(operationId, Guid.Empty);
@@ -133,6 +149,11 @@ public sealed class Payment
     {
         ArgumentOutOfRangeException.ThrowIfEqual(operationId, Guid.Empty);
 
+        if (RefundOperationId == operationId)
+        {
+            return;
+        }
+
         if (Status != PaymentStatus.Captured)
         {
             throw new InvalidOperationException("Only captured funds can be refunded.");
@@ -155,6 +176,7 @@ public sealed class Payment
         }
 
         RefundedAmount = cumulativeRefund;
+        RefundOperationId = operationId;
         if (RefundedAmount == Amount)
         {
             Status = PaymentStatus.Refunded;
