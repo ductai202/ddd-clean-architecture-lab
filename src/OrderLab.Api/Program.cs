@@ -18,6 +18,7 @@ using OrderLab.Payment.Application.Providers;
 using OrderLab.Payment.Infrastructure.Consumers;
 using OrderLab.Payment.Infrastructure.Persistence;
 using OrderLab.Payment.Infrastructure.Providers;
+using OrderLab.Payment.Infrastructure.Workers;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -33,6 +34,7 @@ builder.Services.AddScoped<IntegrationEventRouter>();
 builder.Services.AddScoped<OutboxDispatcher>();
 builder.Services.AddScoped<PaymentOutboxDispatcher>();
 builder.Services.AddScoped<InventoryOutboxDispatcher>();
+builder.Services.AddScoped<PaymentVerificationProcessor>();
 builder.Services.AddHostedService<OutboxBackgroundService>();
 builder.Services.AddScoped<IOrderRepository, OrderRepository>();
 builder.Services.AddScoped<IIdempotencyStore, PostgresIdempotencyStore>();

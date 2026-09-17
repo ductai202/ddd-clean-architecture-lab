@@ -10,6 +10,7 @@ using PaymentAttemptStatus = OrderLab.Payment.Domain.Payments.PaymentStatus;
 using OrderLab.Payment.Infrastructure.Consumers;
 using OrderLab.Payment.Infrastructure.Persistence;
 using OrderLab.Payment.Infrastructure.Providers;
+using OrderLab.Payment.Infrastructure.Workers;
 
 namespace OrderLab.Infrastructure.IntegrationTests;
 
@@ -124,6 +125,46 @@ public sealed class PaymentPersistenceTests
             DateTimeOffset.UtcNow));
 
         await Assert.ThrowsAsync<DbUpdateException>(() => secondDatabase.SaveChangesAsync());
+    }
+
+    [Fact]
+    public async Task Verification_processor_resumes_an_unknown_payment_with_its_existing_provider_attempt()
+    {
+        var options = PostgreSqlFixture.CreateOptions<PaymentDbContext>();
+        await PostgreSqlFixture.EnsurePaymentSchema();
+        var orderId = Guid.NewGuid();
+        var payment = PaymentAttempt.Create(orderId, new Money(100m, "USD"));
+        payment.RecordOutcomeUnknown("deterministic-existing-attempt");
+
+        await using (var database = new PaymentDbContext(options))
+        {
+            database.Payments.Add(payment);
+            database.ReservationWorkflows.Add(ReservationWorkflow.Create(
+                payment.Id,
+                orderId,
+                [("SKU-KEYBOARD", 2)]));
+            await database.SaveChangesAsync();
+        }
+
+        await using (var database = new PaymentDbContext(options))
+        {
+            var processor = new PaymentVerificationProcessor(database, new DeterministicPaymentProvider());
+            await processor.ProcessPendingAsync(CancellationToken.None);
+        }
+
+        await using var readDatabase = new PaymentDbContext(options);
+        var reloadedPayment = await readDatabase.Payments.FindAsync(payment.Id);
+        Assert.Equal(PaymentAttemptStatus.Authorized, reloadedPayment!.Status);
+        Assert.Equal("deterministic-existing-attempt", reloadedPayment.ProviderAttemptId);
+        var outboxMessage = Assert.Single(await readDatabase.OutboxMessages
+            .Where(message => message.EventId != Guid.Empty)
+            .ToListAsync(), message =>
+                message.Deserialize() is PaymentAuthorizedV1 authorized &&
+                authorized.PaymentId == payment.Id);
+        var paymentAuthorized = Assert.IsType<PaymentAuthorizedV1>(outboxMessage.Deserialize());
+        var item = Assert.Single(paymentAuthorized.Items);
+        Assert.Equal("SKU-KEYBOARD", item.Sku);
+        Assert.Equal(2, item.Quantity);
     }
 
     [Fact]

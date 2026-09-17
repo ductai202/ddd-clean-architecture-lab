@@ -8,6 +8,10 @@ Each bounded context persists its own state, Inbox receipt, and Outbox message. 
 
 Inventory emits one reservation outcome per normalized SKU. Payment owns authorization, capture, and void, so it also owns the durable expected-versus-received reservation barrier. It does not query Ordering's database. Ordering advances to stock-reserved only after Payment publishes `AllStockReservedV1`.
 
+## Unknown Payment Outcome Recovery
+
+An authorization timeout is not retried as a new authorization. Payment persists the provider attempt ID with `OutcomeUnknown`; a Payment-owned periodic processor verifies that exact attempt and atomically stages the resumed `PaymentAuthorizedV1` event with persisted reservation expectations. A verification failure leaves the payment unresolved for a later retry.
+
 ## Optimistic Inventory Concurrency
 
 `StockItem.Version` is an EF Core concurrency token. A real PostgreSQL test uses separate DbContexts to reserve the final unit concurrently and proves the invariant cannot rely only on one in-memory aggregate instance.

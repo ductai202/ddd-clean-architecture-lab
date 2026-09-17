@@ -1,3 +1,5 @@
+using OrderLab.Payment.Infrastructure.Workers;
+
 namespace OrderLab.Api.Workers;
 
 public sealed class OutboxBackgroundService(IServiceScopeFactory scopeFactory, ILogger<OutboxBackgroundService> logger)
@@ -15,6 +17,8 @@ public sealed class OutboxBackgroundService(IServiceScopeFactory scopeFactory, I
                 await using var scope = scopeFactory.CreateAsyncScope();
                 var dispatcher = scope.ServiceProvider.GetRequiredService<OutboxDispatcher>();
                 await dispatcher.DispatchPendingMessages(stoppingToken);
+                var paymentVerificationProcessor = scope.ServiceProvider.GetRequiredService<PaymentVerificationProcessor>();
+                await paymentVerificationProcessor.ProcessPendingAsync(stoppingToken);
                 var paymentDispatcher = scope.ServiceProvider.GetRequiredService<PaymentOutboxDispatcher>();
                 await paymentDispatcher.DispatchPendingMessages(stoppingToken);
                 var inventoryDispatcher = scope.ServiceProvider.GetRequiredService<InventoryOutboxDispatcher>();

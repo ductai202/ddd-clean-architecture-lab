@@ -52,6 +52,8 @@ The current host exposes:
 
 For multi-line orders, Payment persists expected SKU quantities and waits until Inventory has reserved every expected line before it captures. A stock rejection produces `PaymentVoidedV1`; Inventory releases active reservations and Ordering marks the order as failed.
 
+For `card-timeout`, Payment records `OutcomeUnknown` with the provider attempt ID. The periodic worker verifies that same attempt instead of authorizing again, then publishes the normal `PaymentAuthorizedV1` event so the inventory workflow can resume.
+
 ## Reliability Model
 
 Producers stage state and an Outbox message in their own PostgreSQL transaction. Dispatch is at-least-once and uses `FOR UPDATE SKIP LOCKED`. Each consumer owns its Inbox row and business state transaction, so repeated deliveries do not repeat business effects. Failed dispatches remain visible with attempt count, error summary, and retry/terminal-failed state.
