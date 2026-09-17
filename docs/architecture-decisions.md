@@ -15,3 +15,7 @@ Inventory emits one reservation outcome per normalized SKU. Payment owns authori
 ## Request Idempotency
 
 The `Idempotency-Key` API header maps repeated place-order requests to the original order ID. This is separate from Inbox idempotency: the former protects client retries, while the latter protects integration-event retries.
+
+## Context-Owned EF Core Migrations
+
+Catalog, Ordering, Payment, and Inventory each own an EF Core migration assembly beside their DbContext. A deployment applies all four context migrations to the dedicated `order_lab` database; contexts still remain schema-isolated and never share a DbContext. The original local lab schema predated migration history, so it was one-time baselined after verifying it matched the generated initial migrations. This baseline is only for that known schema and is not a replacement for applying migrations to new environments.
