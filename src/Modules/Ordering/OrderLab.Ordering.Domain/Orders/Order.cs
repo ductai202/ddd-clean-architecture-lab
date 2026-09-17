@@ -1,0 +1,130 @@
+using OrderLab.BuildingBlocks.Domain;
+
+namespace OrderLab.Ordering.Domain.Orders;
+
+public sealed class Order
+{
+    private List<OrderItem> _items = [];
+    private bool _paymentCaptured;
+    private bool _stockReserved;
+
+    private Order()
+    {
+        Total = null!;
+    }
+
+    private Order(Guid id, Guid customerId, List<OrderItem> items, Money total)
+    {
+        Id = id;
+        CustomerId = customerId;
+        _items = items;
+        Total = total;
+        Status = OrderStatus.PendingPayment;
+    }
+
+    public Guid Id { get; private set; }
+
+    public Guid CustomerId { get; private set; }
+
+    public IReadOnlyCollection<OrderItem> Items => _items;
+
+    public Money Total { get; private set; }
+
+    public OrderStatus Status { get; private set; }
+
+    public static Order Place(Guid customerId, IReadOnlyCollection<OrderItemDraft> itemDrafts)
+    {
+        if (itemDrafts.Count == 0)
+        {
+            throw new ArgumentException("An order requires at least one item.", nameof(itemDrafts));
+        }
+
+        var items = itemDrafts.Select(OrderItem.FromDraft).ToList();
+        var currency = items[0].UnitPrice.Currency;
+
+        if (items.Any(item => !string.Equals(item.UnitPrice.Currency, currency, StringComparison.Ordinal)))
+        {
+            throw new InvalidOperationException("An order can contain one currency only.");
+        }
+
+        var total = items.Select(item => item.LineTotal).Aggregate((sum, next) => sum.Add(next));
+        return new Order(Guid.NewGuid(), customerId, items, total);
+    }
+
+    public void RecordPaymentVerificationPending()
+    {
+        EnsureActive();
+        Status = OrderStatus.PaymentVerificationPending;
+    }
+
+    public void RecordPaymentAuthorized()
+    {
+        EnsureActive();
+        Status = OrderStatus.PaymentAuthorized;
+    }
+
+    public void RecordStockReserved()
+    {
+        EnsureActive();
+        if (Status != OrderStatus.PaymentAuthorized)
+        {
+            throw new InvalidOperationException("Stock requires an authorized payment.");
+        }
+
+        _stockReserved = true;
+        Status = OrderStatus.StockReserved;
+    }
+
+    public void RecordPaymentCaptured()
+    {
+        EnsureActive();
+        if (!_stockReserved)
+        {
+            throw new InvalidOperationException("Payment capture requires reserved stock.");
+        }
+
+        _paymentCaptured = true;
+        Status = OrderStatus.PaymentCapturePending;
+    }
+
+    public void RecordStockReservationRejected()
+    {
+        EnsureActive();
+        Status = OrderStatus.Failed;
+    }
+
+    public void Confirm()
+    {
+        EnsureActive();
+        if (!_stockReserved || !_paymentCaptured)
+        {
+            throw new InvalidOperationException("Order confirmation requires stock and payment.");
+        }
+
+        Status = OrderStatus.Confirmed;
+    }
+
+    public void RequestCancellation()
+    {
+        EnsureActive();
+        Status = OrderStatus.CancellationPending;
+    }
+
+    public void CompleteCancellation()
+    {
+        if (Status != OrderStatus.CancellationPending)
+        {
+            throw new InvalidOperationException("Cancellation was not requested.");
+        }
+
+        Status = OrderStatus.Cancelled;
+    }
+
+    private void EnsureActive()
+    {
+        if (Status is OrderStatus.Cancelled or OrderStatus.Failed)
+        {
+            throw new InvalidOperationException("A terminal order cannot change state.");
+        }
+    }
+}

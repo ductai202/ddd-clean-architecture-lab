@@ -1,0 +1,44 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/OrderLab.Api/OrderLab.Api.csproj" />
+    <Project Path="src/OrderLab.BuildingBlocks/OrderLab.BuildingBlocks.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/" />
+  <Folder Name="/src/Modules/Catalog/">
+    <Project Path="src/Modules/Catalog/OrderLab.Catalog.Application/OrderLab.Catalog.Application.csproj" />
+    <Project Path="src/Modules/Catalog/OrderLab.Catalog.Contracts/OrderLab.Catalog.Contracts.csproj" />
+    <Project Path="src/Modules/Catalog/OrderLab.Catalog.Domain/OrderLab.Catalog.Domain.csproj" />
+    <Project Path="src/Modules/Catalog/OrderLab.Catalog.Infrastructure/OrderLab.Catalog.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Inventory/">
+    <Project Path="src/Modules/Inventory/OrderLab.Inventory.Application/OrderLab.Inventory.Application.csproj" />
+    <Project Path="src/Modules/Inventory/OrderLab.Inventory.Contracts/OrderLab.Inventory.Contracts.csproj" />
+    <Project Path="src/Modules/Inventory/OrderLab.Inventory.Domain/OrderLab.Inventory.Domain.csproj" />
+    <Project Path="src/Modules/Inventory/OrderLab.Inventory.Infrastructure/OrderLab.Inventory.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Ordering/">
+    <Project Path="src/Modules/Ordering/OrderLab.Ordering.Application/OrderLab.Ordering.Application.csproj" />
+    <Project Path="src/Modules/Ordering/OrderLab.Ordering.Contracts/OrderLab.Ordering.Contracts.csproj" />
+    <Project Path="src/Modules/Ordering/OrderLab.Ordering.Domain/OrderLab.Ordering.Domain.csproj" />
+    <Project Path="src/Modules/Ordering/OrderLab.Ordering.Infrastructure/OrderLab.Ordering.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/Payment/">
+    <Project Path="src/Modules/Payment/OrderLab.Payment.Application/OrderLab.Payment.Application.csproj" />
+    <Project Path="src/Modules/Payment/OrderLab.Payment.Contracts/OrderLab.Payment.Contracts.csproj" />
+    <Project Path="src/Modules/Payment/OrderLab.Payment.Domain/OrderLab.Payment.Domain.csproj" />
+    <Project Path="src/Modules/Payment/OrderLab.Payment.Infrastructure/OrderLab.Payment.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/OrderLab.Api.IntegrationTests/OrderLab.Api.IntegrationTests.csproj" />
+    <Project Path="tests/OrderLab.ArchitectureTests/OrderLab.ArchitectureTests.csproj" />
+    <Project Path="tests/OrderLab.BuildingBlocks.Tests/OrderLab.BuildingBlocks.Tests.csproj" />
+    <Project Path="tests/OrderLab.Catalog.Domain.Tests/OrderLab.Catalog.Domain.Tests.csproj" />
+    <Project Path="tests/OrderLab.Inventory.Application.Tests/OrderLab.Inventory.Application.Tests.csproj" />
+    <Project Path="tests/OrderLab.Inventory.Domain.Tests/OrderLab.Inventory.Domain.Tests.csproj" />
+    <Project Path="tests/OrderLab.Infrastructure.IntegrationTests/OrderLab.Infrastructure.IntegrationTests.csproj" />
+    <Project Path="tests/OrderLab.Ordering.Application.Tests/OrderLab.Ordering.Application.Tests.csproj" />
+    <Project Path="tests/OrderLab.Ordering.Domain.Tests/OrderLab.Ordering.Domain.Tests.csproj" />
+    <Project Path="tests/OrderLab.Payment.Application.Tests/OrderLab.Payment.Application.Tests.csproj" />
+    <Project Path="tests/OrderLab.Payment.Domain.Tests/OrderLab.Payment.Domain.Tests.csproj" />
+  </Folder>
+</Solution>

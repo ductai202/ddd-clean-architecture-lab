@@ -1,0 +1,23 @@
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <ProjectReference Include="..\Modules\Catalog\OrderLab.Catalog.Infrastructure\OrderLab.Catalog.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\Catalog\OrderLab.Catalog.Contracts\OrderLab.Catalog.Contracts.csproj" />
+    <ProjectReference Include="..\Modules\Catalog\OrderLab.Catalog.Application\OrderLab.Catalog.Application.csproj" />
+    <ProjectReference Include="..\Modules\Ordering\OrderLab.Ordering.Infrastructure\OrderLab.Ordering.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\Ordering\OrderLab.Ordering.Contracts\OrderLab.Ordering.Contracts.csproj" />
+    <ProjectReference Include="..\Modules\Ordering\OrderLab.Ordering.Application\OrderLab.Ordering.Application.csproj" />
+    <ProjectReference Include="..\Modules\Inventory\OrderLab.Inventory.Infrastructure\OrderLab.Inventory.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\Inventory\OrderLab.Inventory.Contracts\OrderLab.Inventory.Contracts.csproj" />
+    <ProjectReference Include="..\Modules\Payment\OrderLab.Payment.Infrastructure\OrderLab.Payment.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\Payment\OrderLab.Payment.Contracts\OrderLab.Payment.Contracts.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>b1225778-a6d4-40ab-87fe-acbde5f595e3</UserSecretsId>
+  </PropertyGroup>
+
+</Project>

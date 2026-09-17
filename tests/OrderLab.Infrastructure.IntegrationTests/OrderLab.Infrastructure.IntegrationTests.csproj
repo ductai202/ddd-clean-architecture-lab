@@ -1,0 +1,38 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" Version="6.0.4" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.UserSecrets" Version="10.0.0" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\OrderLab.Api\OrderLab.Api.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Catalog\OrderLab.Catalog.Infrastructure\OrderLab.Catalog.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Ordering\OrderLab.Ordering.Infrastructure\OrderLab.Ordering.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Catalog\OrderLab.Catalog.Domain\OrderLab.Catalog.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Catalog\OrderLab.Catalog.Application\OrderLab.Catalog.Application.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Catalog\OrderLab.Catalog.Contracts\OrderLab.Catalog.Contracts.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Ordering\OrderLab.Ordering.Domain\OrderLab.Ordering.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Ordering\OrderLab.Ordering.Application\OrderLab.Ordering.Application.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Payment\OrderLab.Payment.Infrastructure\OrderLab.Payment.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Payment\OrderLab.Payment.Domain\OrderLab.Payment.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Inventory\OrderLab.Inventory.Infrastructure\OrderLab.Inventory.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Inventory\OrderLab.Inventory.Domain\OrderLab.Inventory.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

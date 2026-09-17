@@ -1,0 +1,21 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\OrderLab.Inventory.Application\OrderLab.Inventory.Application.csproj" />
+    <ProjectReference Include="..\OrderLab.Inventory.Domain\OrderLab.Inventory.Domain.csproj" />
+    <ProjectReference Include="..\OrderLab.Inventory.Contracts\OrderLab.Inventory.Contracts.csproj" />
+    <ProjectReference Include="..\..\Payment\OrderLab.Payment.Contracts\OrderLab.Payment.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\OrderLab.BuildingBlocks\OrderLab.BuildingBlocks.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.0" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+</Project>

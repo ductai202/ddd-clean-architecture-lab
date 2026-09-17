@@ -1,0 +1,15 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\OrderLab.Inventory.Domain\OrderLab.Inventory.Domain.csproj" />
+    <ProjectReference Include="..\OrderLab.Inventory.Contracts\OrderLab.Inventory.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\OrderLab.BuildingBlocks\OrderLab.BuildingBlocks.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+</Project>
