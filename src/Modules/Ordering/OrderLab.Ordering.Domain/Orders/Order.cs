@@ -32,6 +32,8 @@ public sealed class Order
 
     public OrderStatus Status { get; private set; }
 
+    public int Version { get; private set; }
+
     public static Order Place(Guid customerId, IReadOnlyCollection<OrderItemDraft> itemDrafts)
     {
         if (itemDrafts.Count == 0)
@@ -54,13 +56,13 @@ public sealed class Order
     public void RecordPaymentVerificationPending()
     {
         EnsureActive();
-        Status = OrderStatus.PaymentVerificationPending;
+        AdvanceTo(OrderStatus.PaymentVerificationPending);
     }
 
     public void RecordPaymentAuthorized()
     {
         EnsureActive();
-        Status = OrderStatus.PaymentAuthorized;
+        AdvanceTo(OrderStatus.PaymentAuthorized);
     }
 
     public void RecordStockReserved()
@@ -72,7 +74,7 @@ public sealed class Order
         }
 
         _stockReserved = true;
-        Status = OrderStatus.StockReserved;
+        AdvanceTo(OrderStatus.StockReserved);
     }
 
     public void RecordPaymentCaptured()
@@ -84,13 +86,13 @@ public sealed class Order
         }
 
         _paymentCaptured = true;
-        Status = OrderStatus.PaymentCapturePending;
+    AdvanceTo(OrderStatus.PaymentCapturePending);
     }
 
     public void RecordStockReservationRejected()
     {
         EnsureActive();
-        Status = OrderStatus.Failed;
+        AdvanceTo(OrderStatus.Failed);
     }
 
     public void Confirm()
@@ -101,13 +103,13 @@ public sealed class Order
             throw new InvalidOperationException("Order confirmation requires stock and payment.");
         }
 
-        Status = OrderStatus.Confirmed;
+    AdvanceTo(OrderStatus.Confirmed);
     }
 
     public void RequestCancellation()
     {
         EnsureActive();
-        Status = OrderStatus.CancellationPending;
+        AdvanceTo(OrderStatus.CancellationPending);
     }
 
     public void CompleteCancellation()
@@ -117,7 +119,13 @@ public sealed class Order
             throw new InvalidOperationException("Cancellation was not requested.");
         }
 
-        Status = OrderStatus.Cancelled;
+        AdvanceTo(OrderStatus.Cancelled);
+    }
+
+    private void AdvanceTo(OrderStatus status)
+    {
+        Status = status;
+        Version++;
     }
 
     private void EnsureActive()

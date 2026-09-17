@@ -12,6 +12,8 @@ Inventory emits one reservation outcome per normalized SKU. Payment owns authori
 
 `StockItem.Version` is an EF Core concurrency token. A real PostgreSQL test uses separate DbContexts to reserve the final unit concurrently and proves the invariant cannot rely only on one in-memory aggregate instance.
 
+`Order.Version` applies the same protection to lifecycle transitions. A stale worker cannot silently overwrite a newer authorization, reservation, capture, or cancellation transition; it receives a concurrency conflict that the owning retry policy can handle.
+
 ## Request Idempotency
 
 The `Idempotency-Key` API header maps repeated place-order requests to the original order ID. This is separate from Inbox idempotency: the former protects client retries, while the latter protects integration-event retries.

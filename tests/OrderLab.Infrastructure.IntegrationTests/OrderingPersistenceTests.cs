@@ -40,6 +40,33 @@ public sealed class OrderingPersistenceTests
     }
 
     [Fact]
+    public async Task Concurrent_order_transitions_detect_a_lost_update()
+    {
+        var options = PostgreSqlFixture.CreateOptions<OrderingDbContext>();
+        await PostgreSqlFixture.EnsureOrderingSchema();
+        var order = Order.Place(Guid.NewGuid(), [
+            new OrderItemDraft($"SKU-{Guid.NewGuid():N}", "Keyboard", new Money(50m, "USD"), 1),
+        ]);
+
+        await using (var database = new OrderingDbContext(options))
+        {
+            database.Orders.Add(order);
+            await database.SaveChangesAsync();
+        }
+
+        await using var firstDatabase = new OrderingDbContext(options);
+        await using var secondDatabase = new OrderingDbContext(options);
+        var firstOrder = await firstDatabase.Orders.FindAsync(order.Id);
+        var secondOrder = await secondDatabase.Orders.FindAsync(order.Id);
+
+        firstOrder!.RecordPaymentAuthorized();
+        secondOrder!.RecordPaymentAuthorized();
+        await firstDatabase.SaveChangesAsync();
+
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => secondDatabase.SaveChangesAsync());
+    }
+
+    [Fact]
     public async Task Place_order_handler_stages_order_idempotency_record_and_outbox_event_in_one_context()
     {
         var options = PostgreSqlFixture.CreateOptions<OrderingDbContext>();
