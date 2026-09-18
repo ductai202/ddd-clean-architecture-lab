@@ -1,13 +1,14 @@
 using Microsoft.EntityFrameworkCore;
 using OrderLab.BuildingBlocks.Messaging;
 using OrderLab.BuildingBlocks.Outbox;
+using OrderLab.Ordering.Application.Auditing;
 using OrderLab.Ordering.Domain.Orders;
 using OrderLab.Ordering.Infrastructure.Persistence;
 using OrderLab.Payment.Contracts.Events;
 
 namespace OrderLab.Ordering.Infrastructure.Consumers;
 
-public sealed class StockReservedConsumer(OrderingDbContext database)
+public sealed class StockReservedConsumer(OrderingDbContext database, IAuditWriter? auditWriter = null)
     : IIntegrationEventHandler<AllStockReservedV1>
 {
     public const string ConsumerName = "Ordering.StockReservedConsumer";
@@ -28,6 +29,7 @@ public sealed class StockReservedConsumer(OrderingDbContext database)
         if (order.Status is not OrderStatus.CancellationPending and not OrderStatus.Cancelled)
         {
             order.RecordStockReserved();
+            auditWriter?.Record("order.stock.reserved", "order-lab-worker", "system", order.Id, null);
         }
 
         database.InboxMessages.Add(new InboxMessage(integrationEvent.EventId, ConsumerName, DateTimeOffset.UtcNow));

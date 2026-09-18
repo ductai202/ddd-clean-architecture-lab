@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authentication;
 using OrderLab.Api.Authentication;
 using OrderLab.Api.Authorization;
+using OrderLab.Api.Diagnostics;
 using OrderLab.Api.Middleware;
 using OrderLab.Api.Endpoints.Orders;
 using OrderLab.Api.Endpoints.Health;
@@ -44,6 +45,7 @@ builder.Services.AddDbContext<CatalogDbContext>(options => options.UseNpgsql(con
 builder.Services.AddDbContext<OrderingDbContext>(options => options.UseNpgsql(connectionString));
 builder.Services.AddDbContext<PaymentDbContext>(options => options.UseNpgsql(connectionString));
 builder.Services.AddDbContext<InventoryDbContext>(options => options.UseNpgsql(connectionString));
+builder.Services.AddSingleton<WorkerHealthState>();
 builder.Services.AddScoped<PlaceOrderHandler>();
 builder.Services.AddScoped<CancelOrderHandler>();
 builder.Services.AddScoped<IAuditWriter, OrderingAuditWriter>();
@@ -80,6 +82,7 @@ app.UseAuthorization();
 
 app.MapPlaceOrderEndpoint();
 app.MapCancelOrderEndpoint();
+app.MapFulfillmentEndpoints();
 app.MapHealthEndpoints();
 app.MapDiagnosticEndpoints();
 

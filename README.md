@@ -43,11 +43,19 @@ The current host exposes:
 
 - `POST /orders` with `Idempotency-Key`
 - `POST /orders/{orderId}/cancel`
+- `POST /orders/{orderId}/fulfillment/start` (operator or admin actor)
+- `POST /orders/{orderId}/fulfillment/ship` (operator or admin actor)
 - `GET /health/live`
 - `GET /health/ready`
 - `GET /diagnostics/outbox/pending` (operator or admin actor)
 - `GET /diagnostics/outbox/failed` (operator or admin actor)
 - `GET /diagnostics/orders/{orderId}` (operator or admin actor)
+- `GET /diagnostics/ordering/inbox` (operator or admin actor)
+- `GET /diagnostics/ordering/audit` (operator or admin actor)
+
+See [diagnostics](docs/diagnostics.md), [observability](docs/observability.md), and
+[saga and system design](docs/saga-and-system-design.md) for the operational model,
+tools, and design patterns used by the lab.
 
 In local development, command endpoints use synthetic actor headers:
 `X-Actor-Id` and `X-Actor-Role`, where the role is `customer`, `operator`, or
@@ -60,6 +68,9 @@ in the `ordering.audit_entries` table without storing payment tokens or request 
 ## Order Flow
 
 `OrderPlacedV1 -> PaymentAuthorizedV1 -> StockReservedV1 -> AllStockReservedV1 -> PaymentCapturedV1 -> Confirmed`
+
+After confirmation, Ordering owns the fulfillment lifecycle:
+`Confirmed -> FulfillmentStarted -> Shipped`. Cancellation is rejected after fulfillment starts; return/refund is a separate future workflow.
 
 For multi-line orders, Payment persists expected SKU quantities and waits until Inventory has reserved every expected line before it captures. A stock rejection produces `PaymentVoidedV1`; Inventory releases active reservations and Ordering marks the order as failed.
 

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using OrderLab.BuildingBlocks.Domain;
+using OrderLab.BuildingBlocks.Observability;
 using OrderLab.BuildingBlocks.Outbox;
 using OrderLab.Payment.Application.Providers;
 using OrderLab.Payment.Contracts.Events;
@@ -19,6 +20,8 @@ public sealed class PaymentVerificationProcessor(PaymentDbContext database, IPay
 
         foreach (var paymentId in paymentIds)
         {
+            using var activity = OrderLabTelemetry.ActivitySource.StartActivity("payment.verify");
+            activity?.SetTag("payment.status", PaymentStatus.OutcomeUnknown.ToString());
             await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
             var payment = await database.Payments.SingleOrDefaultAsync(
                 candidate => candidate.Id == paymentId,
@@ -39,6 +42,7 @@ public sealed class PaymentVerificationProcessor(PaymentDbContext database, IPay
             }
 
             payment.RecordVerifiedAuthorized(outcome.ProviderAttemptId);
+            OrderLabTelemetry.PaymentVerificationsResolved.Add(1);
             if (payment.CancellationOperationId is { } cancellationOperationId)
             {
                 await paymentProvider.Void(payment.ProviderAttemptId!, cancellationOperationId, cancellationToken);

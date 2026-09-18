@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using OrderLab.Api.Diagnostics;
 using OrderLab.Catalog.Infrastructure.Persistence;
 using OrderLab.Inventory.Infrastructure.Persistence;
 using OrderLab.Ordering.Infrastructure.Persistence;
@@ -16,6 +17,7 @@ public static class HealthEndpoints
             OrderingDbContext ordering,
             PaymentDbContext payment,
             InventoryDbContext inventory,
+            WorkerHealthState workerHealth,
             CancellationToken cancellationToken) =>
         {
             var checks = await Task.WhenAll(
@@ -25,10 +27,11 @@ public static class HealthEndpoints
                 Check("inventory", inventory, cancellationToken));
             var contexts = checks.ToDictionary(item => item.Name, item => item.IsHealthy);
             var isReady = checks.All(item => item.IsHealthy);
+            var worker = workerHealth.Snapshot(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(2));
 
             return isReady
-                ? Results.Ok(new { status = "ready", contexts })
-                : Results.Json(new { status = "not_ready", contexts }, statusCode: StatusCodes.Status503ServiceUnavailable);
+                ? Results.Ok(new { status = "ready", contexts, worker })
+                : Results.Json(new { status = "not_ready", contexts, worker }, statusCode: StatusCodes.Status503ServiceUnavailable);
         });
         return endpoints;
     }

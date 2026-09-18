@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using OrderLab.Ordering.Application.Auditing;
 using OrderLab.Ordering.Application.PlaceOrder;
+using OrderLab.Ordering.Infrastructure.Persistence;
 using OrderLab.Api.Middleware;
 using OrderLab.BuildingBlocks.Api;
 using OrderLab.Api.Authorization;
@@ -16,6 +17,7 @@ public static class PlaceOrderEndpoint
             HttpRequest httpRequest,
             PlaceOrderHandler handler,
             IAuditWriter auditWriter,
+            OrderingDbContext database,
             CancellationToken cancellationToken) =>
         {
             if (!httpRequest.Headers.TryGetValue("Idempotency-Key", out var idempotencyKey) ||
@@ -51,6 +53,7 @@ public static class PlaceOrderEndpoint
                 httpRequest.HttpContext.User.FindFirstValue(ClaimTypes.Role) ?? "unknown",
                 orderId,
                 CorrelationIdMiddleware.Get(httpRequest.HttpContext));
+            await database.SaveChangesAsync(cancellationToken);
 
             return Results.Accepted($"/orders/{orderId}", new PlaceOrderResponse(orderId));
         }).RequireAuthorization(OrderLabPolicies.AuthenticatedActor);

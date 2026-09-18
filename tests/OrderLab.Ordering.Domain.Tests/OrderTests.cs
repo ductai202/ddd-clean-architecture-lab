@@ -57,6 +57,36 @@ public sealed class OrderTests
     }
 
     [Fact]
+    public void Fulfillment_moves_from_confirmed_to_started_and_shipped()
+    {
+        var order = CreateConfirmedOrder();
+
+        order.StartFulfillment();
+        Assert.Equal(OrderStatus.FulfillmentStarted, order.Status);
+
+        order.Ship();
+        Assert.Equal(OrderStatus.Shipped, order.Status);
+    }
+
+    [Fact]
+    public void Fulfillment_rejects_invalid_order_states()
+    {
+        var order = CreateOrder();
+
+        Assert.Throws<InvalidOperationException>(order.StartFulfillment);
+        Assert.Throws<InvalidOperationException>(order.Ship);
+    }
+
+    [Fact]
+    public void Fulfillment_started_order_cannot_be_cancelled()
+    {
+        var order = CreateConfirmedOrder();
+        order.StartFulfillment();
+
+        Assert.Throws<InvalidOperationException>(() => order.RequestCancellation());
+    }
+
+    [Fact]
     public void Cancelled_order_rejects_forward_transition()
     {
         var order = CreateOrder();
@@ -82,4 +112,14 @@ public sealed class OrderTests
     private static Order CreateOrder() => Order.Place(Guid.NewGuid(), [
         new OrderItemDraft("SKU-1", "Keyboard", new Money(50m, "USD"), 1),
     ]);
+
+    private static Order CreateConfirmedOrder()
+    {
+        var order = CreateOrder();
+        order.RecordPaymentAuthorized();
+        order.RecordStockReserved();
+        order.RecordPaymentCaptured();
+        order.Confirm();
+        return order;
+    }
 }

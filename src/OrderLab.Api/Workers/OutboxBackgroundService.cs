@@ -1,8 +1,9 @@
 using OrderLab.Payment.Infrastructure.Workers;
+using OrderLab.Api.Diagnostics;
 
 namespace OrderLab.Api.Workers;
 
-public sealed class OutboxBackgroundService(IServiceScopeFactory scopeFactory, ILogger<OutboxBackgroundService> logger)
+public sealed class OutboxBackgroundService(IServiceScopeFactory scopeFactory, ILogger<OutboxBackgroundService> logger, WorkerHealthState healthState)
     : BackgroundService
 {
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(2);
@@ -12,6 +13,7 @@ public sealed class OutboxBackgroundService(IServiceScopeFactory scopeFactory, I
         using var timer = new PeriodicTimer(PollInterval);
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
+            healthState.MarkCycleStarted(DateTimeOffset.UtcNow);
             try
             {
                 await using var scope = scopeFactory.CreateAsyncScope();
@@ -23,6 +25,7 @@ public sealed class OutboxBackgroundService(IServiceScopeFactory scopeFactory, I
                 await paymentDispatcher.DispatchPendingMessages(stoppingToken);
                 var inventoryDispatcher = scope.ServiceProvider.GetRequiredService<InventoryOutboxDispatcher>();
                 await inventoryDispatcher.DispatchPendingMessages(stoppingToken);
+                healthState.MarkCycleSucceeded(DateTimeOffset.UtcNow);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -30,6 +33,7 @@ public sealed class OutboxBackgroundService(IServiceScopeFactory scopeFactory, I
             }
             catch (Exception exception)
             {
+                healthState.MarkCycleFailed(exception.Message);
                 logger.LogError(exception, "Outbox dispatch iteration failed.");
             }
         }

@@ -55,10 +55,12 @@ Current public endpoints:
 
 - `POST /orders` requires `Idempotency-Key` and returns an accepted order ID.
 - `POST /orders/{orderId}/cancel` returns `202 Accepted` for an existing cancellable order, or `404 Not Found` when it is absent.
+- `POST /orders/{orderId}/fulfillment/start` and `/fulfillment/ship` are operator/admin commands for the Ordering-owned fulfillment lifecycle.
 - `GET /health/live` checks process liveness without database access.
 - `GET /health/ready` checks all four database contexts and reports per-context status.
 - `GET /diagnostics/outbox/pending` and `GET /diagnostics/outbox/failed` show delivery work needing attention; they require an operator or admin actor.
 - `GET /diagnostics/orders/{orderId}` shows order-oriented diagnostic data and requires an operator or admin actor.
+- `GET /diagnostics/ordering/inbox` and `/diagnostics/ordering/audit` expose bounded operator diagnostics.
 
 Local API requests authenticate through synthetic `X-Actor-Id` and `X-Actor-Role`
 headers. Customer actors can place and cancel orders; operator and admin actors can

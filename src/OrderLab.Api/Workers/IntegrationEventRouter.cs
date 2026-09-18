@@ -1,4 +1,5 @@
 using OrderLab.BuildingBlocks.Messaging;
+using OrderLab.BuildingBlocks.Observability;
 
 namespace OrderLab.Api.Workers;
 
@@ -6,6 +7,8 @@ public sealed class IntegrationEventRouter(IServiceProvider services)
 {
     public async Task Dispatch(IntegrationEvent integrationEvent, CancellationToken cancellationToken)
     {
+        using var activity = OrderLabTelemetry.ActivitySource.StartActivity("integration_event.route");
+        activity?.SetTag("messaging.event_type", integrationEvent.GetType().Name);
         var handlerType = typeof(IIntegrationEventHandler<>).MakeGenericType(integrationEvent.GetType());
         var handlers = services.GetServices(handlerType).ToList();
         if (handlers.Count == 0)

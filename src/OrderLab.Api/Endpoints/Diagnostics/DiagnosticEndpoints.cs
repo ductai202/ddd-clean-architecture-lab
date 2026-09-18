@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using OrderLab.Api.Authorization;
 using OrderLab.Inventory.Infrastructure.Persistence;
+using OrderLab.Ordering.Domain.Orders;
 using OrderLab.Ordering.Infrastructure.Persistence;
 using OrderLab.Payment.Infrastructure.Persistence;
 
@@ -29,6 +30,41 @@ public static class DiagnosticEndpoints
                 PendingMessages("payment", payment.OutboxMessages, now, context, eventType, orderId, cancellationToken),
                 PendingMessages("inventory", inventory.OutboxMessages, now, context, eventType, orderId, cancellationToken));
             return Results.Ok(ToPage(messages.SelectMany(result => result).OrderBy(message => message.NextAttemptAt), selectedPage, selectedPageSize));
+        }).RequireAuthorization(OrderLabPolicies.Operator);
+
+        endpoints.MapGet("/diagnostics/ordering/inbox", async (
+            OrderingDbContext ordering,
+            int? page,
+            int? pageSize,
+            CancellationToken cancellationToken) =>
+        {
+            var selectedPage = NormalizePage(page);
+            var selectedPageSize = NormalizePageSize(pageSize);
+            var query = ordering.InboxMessages.AsNoTracking().OrderByDescending(item => item.ProcessedAt);
+            var total = await query.CountAsync(cancellationToken);
+            var items = await query.Skip((selectedPage - 1) * selectedPageSize).Take(selectedPageSize)
+                .Select(item => new { item.EventId, item.Consumer, item.ProcessedAt })
+                .ToListAsync(cancellationToken);
+            return Results.Ok(new DiagnosticPage<object>(items, selectedPage, selectedPageSize, total));
+        }).RequireAuthorization(OrderLabPolicies.Operator);
+
+        endpoints.MapGet("/diagnostics/ordering/audit", async (
+            OrderingDbContext ordering,
+            Guid? orderId,
+            int? page,
+            int? pageSize,
+            CancellationToken cancellationToken) =>
+        {
+            var selectedPage = NormalizePage(page);
+            var selectedPageSize = NormalizePageSize(pageSize);
+            var query = ordering.AuditEntries.AsNoTracking()
+                .Where(item => orderId == null || item.OrderId == orderId)
+                .OrderByDescending(item => item.OccurredAt);
+            var total = await query.CountAsync(cancellationToken);
+            var items = await query.Skip((selectedPage - 1) * selectedPageSize).Take(selectedPageSize)
+                .Select(item => new { item.Id, item.Action, item.ActorId, item.ActorRole, item.OrderId, item.CorrelationId, item.OccurredAt })
+                .ToListAsync(cancellationToken);
+            return Results.Ok(new DiagnosticPage<object>(items, selectedPage, selectedPageSize, total));
         }).RequireAuthorization(OrderLabPolicies.Operator);
 
         endpoints.MapGet("/diagnostics/outbox/failed", async (
@@ -68,6 +104,11 @@ public static class DiagnosticEndpoints
             {
                 order.Id,
                 order.Status,
+                Fulfillment = new
+                {
+                    Started = order.Status is OrderStatus.FulfillmentStarted or OrderStatus.Shipped,
+                    Shipped = order.Status == OrderStatus.Shipped,
+                },
                 Total = order.Total,
                 Items = order.Items.Select(item => new { item.Sku, item.Quantity }),
                 Payment = paymentAttempt is null ? null : new { paymentAttempt.Id, paymentAttempt.Status, paymentAttempt.ProviderAttemptId },

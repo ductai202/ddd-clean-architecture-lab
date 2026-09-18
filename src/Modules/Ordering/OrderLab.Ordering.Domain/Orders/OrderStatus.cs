@@ -9,6 +9,8 @@ public enum OrderStatus
     StockReserved,
     PaymentCapturePending,
     Confirmed,
+    FulfillmentStarted,
+    Shipped,
     CancellationPending,
     Cancelled,
     Failed,

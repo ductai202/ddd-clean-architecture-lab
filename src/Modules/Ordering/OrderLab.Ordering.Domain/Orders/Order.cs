@@ -123,6 +123,26 @@ public sealed class Order
         }
     }
 
+    public void StartFulfillment()
+    {
+        if (Status != OrderStatus.Confirmed)
+        {
+            throw new InvalidOperationException("Fulfillment can start only for a confirmed order.");
+        }
+
+        AdvanceTo(OrderStatus.FulfillmentStarted);
+    }
+
+    public void Ship()
+    {
+        if (Status != OrderStatus.FulfillmentStarted)
+        {
+            throw new InvalidOperationException("An order must start fulfillment before it can ship.");
+        }
+
+        AdvanceTo(OrderStatus.Shipped);
+    }
+
     public void RecordReservationsReleased()
     {
         if (Status == OrderStatus.Cancelled)
@@ -160,7 +180,7 @@ public sealed class Order
 
     private void EnsureActive()
     {
-        if (Status is OrderStatus.Cancelled or OrderStatus.Failed)
+        if (Status is OrderStatus.Cancelled or OrderStatus.Failed or OrderStatus.FulfillmentStarted or OrderStatus.Shipped)
         {
             throw new InvalidOperationException("A terminal order cannot change state.");
         }

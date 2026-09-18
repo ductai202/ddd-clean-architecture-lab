@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using System.Diagnostics;
+using OrderLab.BuildingBlocks.Observability;
 using OrderLab.Inventory.Infrastructure.Persistence;
 
 namespace OrderLab.Api.Workers;
@@ -25,18 +27,27 @@ public sealed class InventoryOutboxDispatcher(InventoryDbContext database, Integ
 
         foreach (var message in messages)
         {
+            var stopwatch = Stopwatch.StartNew();
+            using var activity = OrderLabTelemetry.ActivitySource.StartActivity("outbox.dispatch");
+            activity?.SetTag("messaging.event_type", message.EventType);
             try
             {
                 await router.Dispatch(message.Deserialize(), cancellationToken);
                 message.MarkProcessed(DateTimeOffset.UtcNow);
                 await database.SaveChangesAsync(cancellationToken);
+                OrderLabTelemetry.OutboxDispatched.Add(1, new KeyValuePair<string, object?>("context", "inventory"));
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
                 await transaction.RollbackAsync(CancellationToken.None);
                 database.ChangeTracker.Clear();
                 await ScheduleRetry(message.Id, exception.Message);
+                OrderLabTelemetry.OutboxRetries.Add(1, new KeyValuePair<string, object?>("context", "inventory"));
                 return;
+            }
+            finally
+            {
+                OrderLabTelemetry.OutboxDispatchDuration.Record(stopwatch.Elapsed.TotalMilliseconds, new KeyValuePair<string, object?>("context", "inventory"));
             }
         }
 

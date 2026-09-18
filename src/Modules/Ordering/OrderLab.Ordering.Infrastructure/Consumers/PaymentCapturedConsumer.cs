@@ -1,13 +1,14 @@
 using Microsoft.EntityFrameworkCore;
 using OrderLab.BuildingBlocks.Messaging;
 using OrderLab.BuildingBlocks.Outbox;
+using OrderLab.Ordering.Application.Auditing;
 using OrderLab.Ordering.Domain.Orders;
 using OrderLab.Ordering.Infrastructure.Persistence;
 using OrderLab.Payment.Contracts.Events;
 
 namespace OrderLab.Ordering.Infrastructure.Consumers;
 
-public sealed class PaymentCapturedConsumer(OrderingDbContext database)
+public sealed class PaymentCapturedConsumer(OrderingDbContext database, IAuditWriter? auditWriter = null)
     : IIntegrationEventHandler<PaymentCapturedV1>
 {
     public const string ConsumerName = "Ordering.PaymentCapturedConsumer";
@@ -29,6 +30,8 @@ public sealed class PaymentCapturedConsumer(OrderingDbContext database)
         {
             order.RecordPaymentCaptured();
             order.Confirm();
+            auditWriter?.Record("order.payment.captured", "order-lab-worker", "system", order.Id, null);
+            auditWriter?.Record("order.confirmed", "order-lab-worker", "system", order.Id, null);
         }
 
         database.InboxMessages.Add(new InboxMessage(integrationEvent.EventId, ConsumerName, DateTimeOffset.UtcNow));
