@@ -1,4 +1,8 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Authentication;
+using OrderLab.Api.Authentication;
+using OrderLab.Api.Authorization;
+using OrderLab.Api.Middleware;
 using OrderLab.Api.Endpoints.Orders;
 using OrderLab.Api.Endpoints.Health;
 using OrderLab.Api.Endpoints.Diagnostics;
@@ -11,6 +15,7 @@ using OrderLab.Inventory.Infrastructure.Consumers;
 using OrderLab.Inventory.Infrastructure.Persistence;
 using OrderLab.Ordering.Application.Idempotency;
 using OrderLab.Ordering.Application.CancelOrder;
+using OrderLab.Ordering.Application.Auditing;
 using OrderLab.Ordering.Application.Orders;
 using OrderLab.Ordering.Application.PlaceOrder;
 using OrderLab.Ordering.Domain.Orders;
@@ -24,6 +29,15 @@ using OrderLab.Payment.Infrastructure.Workers;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddProblemDetails();
+builder.Services
+    .AddAuthentication(LocalActorAuthenticationHandler.SchemeName)
+    .AddScheme<AuthenticationSchemeOptions, LocalActorAuthenticationHandler>(
+        LocalActorAuthenticationHandler.SchemeName, _ => { });
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy(OrderLabPolicies.AuthenticatedActor, policy => policy.RequireAuthenticatedUser());
+    options.AddPolicy(OrderLabPolicies.Operator, policy => policy.RequireRole("operator", "admin"));
+});
 var connectionString = builder.Configuration.GetConnectionString("OrderLab")
     ?? throw new InvalidOperationException("ConnectionStrings:OrderLab is required.");
 builder.Services.AddDbContext<CatalogDbContext>(options => options.UseNpgsql(connectionString));
@@ -32,6 +46,7 @@ builder.Services.AddDbContext<PaymentDbContext>(options => options.UseNpgsql(con
 builder.Services.AddDbContext<InventoryDbContext>(options => options.UseNpgsql(connectionString));
 builder.Services.AddScoped<PlaceOrderHandler>();
 builder.Services.AddScoped<CancelOrderHandler>();
+builder.Services.AddScoped<IAuditWriter, OrderingAuditWriter>();
 builder.Services.AddScoped<IntegrationEventRouter>();
 builder.Services.AddScoped<OutboxDispatcher>();
 builder.Services.AddScoped<PaymentOutboxDispatcher>();
@@ -58,24 +73,10 @@ builder.Services.AddScoped<IPaymentProvider, DeterministicPaymentProvider>();
 
 var app = builder.Build();
 
-app.UseExceptionHandler(exceptionHandlerApp => exceptionHandlerApp.Run(async context =>
-{
-    var exception = context.Features.Get<Microsoft.AspNetCore.Diagnostics.IExceptionHandlerFeature>()?.Error;
-    var (statusCode, title) = exception switch
-    {
-        CatalogUnavailableException => (StatusCodes.Status503ServiceUnavailable, "Catalog is temporarily unavailable."),
-        ProductUnavailableException => (StatusCodes.Status409Conflict, "A requested product is unavailable."),
-        KeyNotFoundException => (StatusCodes.Status404NotFound, "The requested order was not found."),
-        _ => (StatusCodes.Status500InternalServerError, "An unexpected error occurred."),
-    };
-
-    context.Response.StatusCode = statusCode;
-    await context.Response.WriteAsJsonAsync(new Microsoft.AspNetCore.Mvc.ProblemDetails
-    {
-        Status = statusCode,
-        Title = title,
-    });
-}));
+app.UseMiddleware<CorrelationIdMiddleware>();
+app.UseExceptionHandler(exceptionHandlerApp => exceptionHandlerApp.UseMiddleware<ApiExceptionHandler>());
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapPlaceOrderEndpoint();
 app.MapCancelOrderEndpoint();

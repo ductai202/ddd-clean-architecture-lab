@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using OrderLab.Api.Authorization;
 using OrderLab.Inventory.Infrastructure.Persistence;
 using OrderLab.Ordering.Infrastructure.Persistence;
 using OrderLab.Payment.Infrastructure.Persistence;
@@ -13,28 +14,42 @@ public static class DiagnosticEndpoints
             OrderingDbContext ordering,
             PaymentDbContext payment,
             InventoryDbContext inventory,
+            string? context,
+            string? eventType,
+            Guid? orderId,
+            int? page,
+            int? pageSize,
             CancellationToken cancellationToken) =>
         {
             var now = DateTimeOffset.UtcNow;
+            var selectedPage = NormalizePage(page);
+            var selectedPageSize = NormalizePageSize(pageSize);
             var messages = await Task.WhenAll(
-                PendingMessages("ordering", ordering.OutboxMessages, now, cancellationToken),
-                PendingMessages("payment", payment.OutboxMessages, now, cancellationToken),
-                PendingMessages("inventory", inventory.OutboxMessages, now, cancellationToken));
-            return Results.Ok(messages.SelectMany(result => result).OrderBy(message => message.NextAttemptAt).Take(100));
-        });
+                PendingMessages("ordering", ordering.OutboxMessages, now, context, eventType, orderId, cancellationToken),
+                PendingMessages("payment", payment.OutboxMessages, now, context, eventType, orderId, cancellationToken),
+                PendingMessages("inventory", inventory.OutboxMessages, now, context, eventType, orderId, cancellationToken));
+            return Results.Ok(ToPage(messages.SelectMany(result => result).OrderBy(message => message.NextAttemptAt), selectedPage, selectedPageSize));
+        }).RequireAuthorization(OrderLabPolicies.Operator);
 
         endpoints.MapGet("/diagnostics/outbox/failed", async (
             OrderingDbContext ordering,
             PaymentDbContext payment,
             InventoryDbContext inventory,
+            string? context,
+            string? eventType,
+            Guid? orderId,
+            int? page,
+            int? pageSize,
             CancellationToken cancellationToken) =>
         {
+            var selectedPage = NormalizePage(page);
+            var selectedPageSize = NormalizePageSize(pageSize);
             var messages = await Task.WhenAll(
-                FailedMessages("ordering", ordering.OutboxMessages, cancellationToken),
-                FailedMessages("payment", payment.OutboxMessages, cancellationToken),
-                FailedMessages("inventory", inventory.OutboxMessages, cancellationToken));
-            return Results.Ok(messages.SelectMany(result => result).OrderByDescending(message => message.FailedAt).Take(100));
-        });
+                FailedMessages("ordering", ordering.OutboxMessages, context, eventType, orderId, cancellationToken),
+                FailedMessages("payment", payment.OutboxMessages, context, eventType, orderId, cancellationToken),
+                FailedMessages("inventory", inventory.OutboxMessages, context, eventType, orderId, cancellationToken));
+            return Results.Ok(ToPage(messages.SelectMany(result => result).OrderByDescending(message => message.FailedAt), selectedPage, selectedPageSize));
+        }).RequireAuthorization(OrderLabPolicies.Operator);
 
         endpoints.MapGet("/diagnostics/orders/{orderId:guid}", async (
             Guid orderId,
@@ -63,7 +78,7 @@ public static class DiagnosticEndpoints
                     Received = workflow.ReceivedReservations.Select(item => new { item.ReservationId, item.Sku, item.Quantity }),
                 },
             });
-        });
+        }).RequireAuthorization(OrderLabPolicies.Operator);
         return endpoints;
     }
 
@@ -71,10 +86,16 @@ public static class DiagnosticEndpoints
         string context,
         IQueryable<OrderLab.BuildingBlocks.Outbox.OutboxMessage> messages,
         DateTimeOffset now,
+        string? requestedContext,
+        string? eventType,
+        Guid? orderId,
         CancellationToken cancellationToken) => messages
-        .Where(message => message.ProcessedAt == null && message.FailedAt == null && message.NextAttemptAt <= now)
+        .Where(message => (requestedContext == null || requestedContext == context) &&
+                          (eventType == null || message.EventType.Contains(eventType)) &&
+                          (orderId == null || message.Payload.Contains(orderId.Value.ToString())) &&
+                          message.ProcessedAt == null && message.FailedAt == null && message.NextAttemptAt <= now)
         .OrderBy(message => message.NextAttemptAt)
-        .Take(100)
+        .Take(500)
         .Select(message => new OutboxDiagnosticItem(context, message.Id, message.EventId, message.EventType,
             message.AttemptCount, message.NextAttemptAt, null, message.LastError))
         .ToListAsync(cancellationToken);
@@ -82,15 +103,40 @@ public static class DiagnosticEndpoints
     private static Task<List<OutboxDiagnosticItem>> FailedMessages(
         string context,
         IQueryable<OrderLab.BuildingBlocks.Outbox.OutboxMessage> messages,
+        string? requestedContext,
+        string? eventType,
+        Guid? orderId,
         CancellationToken cancellationToken) => messages
-        .Where(message => message.FailedAt != null)
+        .Where(message => (requestedContext == null || requestedContext == context) &&
+                          (eventType == null || message.EventType.Contains(eventType)) &&
+                          (orderId == null || message.Payload.Contains(orderId.Value.ToString())) &&
+                          message.FailedAt != null)
         .OrderByDescending(message => message.FailedAt)
-        .Take(100)
+        .Take(500)
         .Select(message => new OutboxDiagnosticItem(context, message.Id, message.EventId, message.EventType,
             message.AttemptCount, message.NextAttemptAt, message.FailedAt, message.LastError))
         .ToListAsync(cancellationToken);
 
-    private sealed record OutboxDiagnosticItem(
+    private static DiagnosticPage<OutboxDiagnosticItem> ToPage(
+        IEnumerable<OutboxDiagnosticItem> messages,
+        int page,
+        int pageSize)
+    {
+        var allMessages = messages.ToList();
+        return new DiagnosticPage<OutboxDiagnosticItem>(
+            allMessages.Skip((page - 1) * pageSize).Take(pageSize).ToArray(),
+            page,
+            pageSize,
+            allMessages.Count);
+    }
+
+    private static int NormalizePage(int? page) => Math.Max(1, page ?? 1);
+
+    private static int NormalizePageSize(int? pageSize) => Math.Clamp(pageSize ?? 50, 1, 100);
+
+    public sealed record DiagnosticPage<T>(IReadOnlyList<T> Items, int Page, int PageSize, int TotalCount);
+
+    public sealed record OutboxDiagnosticItem(
         string Context,
         Guid Id,
         Guid EventId,

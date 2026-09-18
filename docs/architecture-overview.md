@@ -56,9 +56,17 @@ Current public endpoints:
 - `POST /orders` requires `Idempotency-Key` and returns an accepted order ID.
 - `POST /orders/{orderId}/cancel` returns `202 Accepted` for an existing cancellable order, or `404 Not Found` when it is absent.
 - `GET /health/live` checks process liveness without database access.
-- `GET /health/ready` checks database readiness.
-- `GET /diagnostics/outbox/pending` and `GET /diagnostics/outbox/failed` show delivery work needing attention.
-- `GET /diagnostics/orders/{orderId}` shows order-oriented diagnostic data.
+- `GET /health/ready` checks all four database contexts and reports per-context status.
+- `GET /diagnostics/outbox/pending` and `GET /diagnostics/outbox/failed` show delivery work needing attention; they require an operator or admin actor.
+- `GET /diagnostics/orders/{orderId}` shows order-oriented diagnostic data and requires an operator or admin actor.
+
+Local API requests authenticate through synthetic `X-Actor-Id` and `X-Actor-Role`
+headers. Customer actors can place and cancel orders; operator and admin actors can
+read diagnostics. `CorrelationIdMiddleware` normalizes `X-Correlation-ID` and adds it
+to every response. API exceptions are mapped to stable error codes, and Ordering
+records command audit metadata transactionally with order/outbox changes. The host
+also exposes built-in `ActivitySource` and `Meter` instruments for outbox dispatch,
+retry, and duration metrics; production JWT/OIDC and exporter wiring are deferred.
 
 ## Integration Event Catalog
 
@@ -294,6 +302,7 @@ The following behavior is implemented and covered by domain, application, API, o
 - Unknown payment outcome verification using the original provider attempt.
 - Cancellation acceptance, authorized-payment void, captured-payment full refund, inventory release, and eventual completion.
 - Cancellation duplicate delivery, delayed authorization, and early release event ordering.
+- API error contracts, correlation IDs, local actor authorization, operator-only diagnostics, and Ordering audit persistence.
 
 The latest full validation completed with `86` passing tests, a warning-as-error solution build, and formatter verification.
 
@@ -304,8 +313,8 @@ These items are deliberately outside the current verified slice:
 1. Implement provider-level capture behavior. Current capture state is a durable domain/workflow transition; the deterministic provider currently exposes no real external capture effect.
 2. Add a genuine HTTP-to-background-worker end-to-end scenario that drives dispatchers until idle, rather than invoking selected consumers directly in an integration test.
 3. Expand operational visibility with Inbox, reservation, and payment-outcome diagnostics; add OpenAPI descriptions and example requests/responses.
-4. Add authentication, authorization, actor identity, and audit records before treating cancellation as a production operator action.
-5. Containerize the workload, add health/failure drills, OpenTelemetry observability, CI/CD, and a deployment topology. These are roadmap work, not properties of the current lab.
+4. Replace local synthetic authentication with production JWT/OIDC and configure OpenTelemetry exporters.
+5. Containerize the workload, add health/failure drills, CI/CD, and a deployment topology. These are roadmap work, not properties of the current lab.
 6. Model fulfillment states such as `FulfillmentStarted` and `Shipped`. Those states should reject cancellation and require an explicit return/refund policy rather than reusing this compensation flow.
 
 ## Reading The Code

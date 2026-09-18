@@ -29,8 +29,23 @@ public sealed class PlaceOrderApiTests : IClassFixture<WebApplicationFactory<Pro
         using var client = CreateClient(new FakeProductSnapshotReader());
 
         var response = await client.PostAsJsonAsync("/orders", ValidRequest());
+        var body = await response.Content.ReadFromJsonAsync<ApiErrorResponse>();
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("IDEMPOTENCY_KEY_REQUIRED", body!.Code);
+        Assert.False(string.IsNullOrWhiteSpace(body.CorrelationId));
+    }
+
+    [Fact]
+    public async Task Post_returns_unauthorized_when_actor_identity_is_missing()
+    {
+        using var client = _factory.CreateClient();
+        using var request = ValidRequest();
+        request.Headers.Add("Idempotency-Key", $"key-{Guid.NewGuid():N}");
+
+        var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
     [Fact]
@@ -97,6 +112,76 @@ public sealed class PlaceOrderApiTests : IClassFixture<WebApplicationFactory<Pro
     }
 
     [Fact]
+    public async Task Health_ready_reports_each_database_context()
+    {
+        using var client = _factory.CreateClient();
+
+        var response = await client.GetAsync("/health/ready");
+        var body = await response.Content.ReadFromJsonAsync<HealthReadyResponse>();
+
+        Assert.Contains(response.StatusCode, new[] { HttpStatusCode.OK, HttpStatusCode.ServiceUnavailable });
+        Assert.NotNull(body);
+        Assert.NotNull(body!.Contexts);
+        Assert.Contains("catalog", body.Contexts.Keys);
+        Assert.Contains("ordering", body.Contexts.Keys);
+        Assert.Contains("payment", body.Contexts.Keys);
+        Assert.Contains("inventory", body.Contexts.Keys);
+    }
+
+    [Fact]
+    public async Task Response_preserves_a_safe_supplied_correlation_id()
+    {
+        using var client = _factory.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/health/live");
+        request.Headers.Add("X-Correlation-ID", "request-12345");
+
+        var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("request-12345", response.Headers.GetValues("X-Correlation-ID").Single());
+    }
+
+    [Fact]
+    public async Task Response_replaces_an_unsafe_correlation_id()
+    {
+        using var client = _factory.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/health/live");
+        request.Headers.Add("X-Correlation-ID", new string('a', 256));
+
+        var response = await client.SendAsync(request);
+        var correlationId = response.Headers.GetValues("X-Correlation-ID").Single();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.NotEqual(new string('a', 256), correlationId);
+        Assert.True(correlationId.Length <= 255);
+    }
+
+    [Fact]
+    public async Task Diagnostics_rejects_customer_actor()
+    {
+        using var client = _factory.CreateClient();
+        AddCustomerActor(client);
+
+        var response = await client.GetAsync("/diagnostics/outbox/pending");
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("operator")]
+    [InlineData("admin")]
+    public async Task Diagnostics_allows_operator_roles(string role)
+    {
+        using var client = _factory.CreateClient();
+        AddActor(client, role);
+
+        var response = await client.GetAsync("/diagnostics/outbox/pending");
+
+        Assert.NotEqual(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.NotEqual(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
     public async Task Cancel_returns_accepted_while_the_order_is_cancellation_pending()
     {
         var order = Order.Place(Guid.NewGuid(), [
@@ -110,7 +195,7 @@ public sealed class PlaceOrderApiTests : IClassFixture<WebApplicationFactory<Pro
                 services.AddSingleton<IOrderRepository>(repository);
             }))
             .CreateClient();
-
+        AddCustomerActor(client);
         var response = await client.PostAsync($"/orders/{order.Id}/cancel", null);
 
         Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
@@ -127,14 +212,17 @@ public sealed class PlaceOrderApiTests : IClassFixture<WebApplicationFactory<Pro
                 services.AddSingleton<IOrderRepository, FakeOrderRepository>();
             }))
             .CreateClient();
+        AddCustomerActor(client);
 
         var response = await client.PostAsync($"/orders/{Guid.NewGuid()}/cancel", null);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
-    private HttpClient CreateClient(IProductSnapshotReader snapshotReader) => _factory
-        .WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+    private HttpClient CreateClient(IProductSnapshotReader snapshotReader)
+    {
+        var client = _factory
+            .WithWebHostBuilder(builder => builder.ConfigureServices(services =>
         {
             services.RemoveAll<IProductSnapshotReader>();
             services.RemoveAll<IOrderRepository>();
@@ -143,12 +231,30 @@ public sealed class PlaceOrderApiTests : IClassFixture<WebApplicationFactory<Pro
             services.AddSingleton<IOrderRepository, FakeOrderRepository>();
             services.AddSingleton<IIdempotencyStore, FakeIdempotencyStore>();
         }))
-        .CreateClient();
+            .CreateClient();
+        AddCustomerActor(client);
+        return client;
+    }
+
+    private static void AddCustomerActor(HttpClient client)
+    {
+        AddActor(client, "customer");
+    }
+
+    private static void AddActor(HttpClient client, string role)
+    {
+        client.DefaultRequestHeaders.Add("X-Actor-Id", "customer-1");
+        client.DefaultRequestHeaders.Add("X-Actor-Role", role);
+    }
 
     private static HttpRequestMessage ValidRequest() => new(HttpMethod.Post, "/orders")
     {
         Content = JsonContent.Create(new { customerId = Guid.NewGuid(), paymentToken = "card-ok", items = new[] { new { sku = "SKU-1", quantity = 1 } } }),
     };
+
+    private sealed record ApiErrorResponse(string Code, int Status, string Title, string? Detail, string CorrelationId);
+
+    private sealed record HealthReadyResponse(string Status, Dictionary<string, bool> Contexts);
 
     private sealed class FakeProductSnapshotReader : IProductSnapshotReader
     {

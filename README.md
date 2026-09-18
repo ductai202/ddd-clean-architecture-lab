@@ -45,9 +45,17 @@ The current host exposes:
 - `POST /orders/{orderId}/cancel`
 - `GET /health/live`
 - `GET /health/ready`
-- `GET /diagnostics/outbox/pending`
-- `GET /diagnostics/outbox/failed`
-- `GET /diagnostics/orders/{orderId}`
+- `GET /diagnostics/outbox/pending` (operator or admin actor)
+- `GET /diagnostics/outbox/failed` (operator or admin actor)
+- `GET /diagnostics/orders/{orderId}` (operator or admin actor)
+
+In local development, command endpoints use synthetic actor headers:
+`X-Actor-Id` and `X-Actor-Role`, where the role is `customer`, `operator`, or
+`admin`. This is intentionally a local authentication handler; production JWT/OIDC
+and external telemetry exporters remain deferred. Every response includes a bounded
+`X-Correlation-ID` and API failures use a stable error code, status, title, detail,
+and optional field-level validation errors. Ordering records command audit metadata
+in the `ordering.audit_entries` table without storing payment tokens or request bodies.
 
 ## Order Flow
 
